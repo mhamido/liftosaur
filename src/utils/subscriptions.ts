@@ -11,6 +11,10 @@ import { Platform } from "react-native";
 import { ThanksgivingPromo_isEligible } from "../models/thanksgivingPromo";
 
 export function Subscriptions_hasSubscription(subscription: ISubscription): boolean {
+  // Local Android build: premium unlocked without a Play Store purchase.
+  if (Platform.OS === "android") {
+    return true;
+  }
   if (subscription.key && subscription.key !== "unclaimed") {
     return true;
   }
