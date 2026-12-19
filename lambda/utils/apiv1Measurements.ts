@@ -196,7 +196,7 @@ function valuesForKey(stats: IStats, key: string, category: IMeasurementCategory
   }
 }
 
-function formatValue(key: string, stat: IAnyStatValue): IMeasurementValueResponse {
+export function formatValue(key: string, stat: IAnyStatValue): IMeasurementValueResponse {
   return {
     timestamp: stat.timestamp,
     date: new Date(stat.timestamp).toISOString(),
@@ -210,15 +210,15 @@ function formatValue(key: string, stat: IAnyStatValue): IMeasurementValueRespons
   };
 }
 
-function sortedValues(stats: IStats, key: string, category: IMeasurementCategory): IAnyStatValue[] {
+export function sortedValues(stats: IStats, key: string, category: IMeasurementCategory): IAnyStatValue[] {
   return [...valuesForKey(stats, key, category)].sort((a, b) => b.timestamp - a.timestamp);
 }
 
-function categoryForKey(key: string): IMeasurementCategory | undefined {
+export function categoryForKey(key: string): IMeasurementCategory | undefined {
   return MEASUREMENT_CATEGORY_BY_KEY[key];
 }
 
-function unknownKeyError<T>(key: string): IApiResult<T> {
+export function unknownKeyError<T>(key: string): IApiResult<T> {
   return err(400, "invalid_input", `Unknown measurement '${key}'. Valid measurements: ${MEASUREMENT_KEYS.join(", ")}.`);
 }
 

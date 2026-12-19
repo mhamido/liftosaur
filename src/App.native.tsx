@@ -204,6 +204,8 @@ import { navigationRef } from "./navigation/navigationRef";
 import { ScreenRemovalCleanup_subscribe } from "./navigation/screenRemovalCleanup";
 import { navigateToModal } from "./navigation/navigationService";
 import { FollowInviteLink_token } from "./models/followInviteLink";
+import { LocalSync_parsePairingLink } from "./models/localSync";
+import { Thunk_pairWithLaptop } from "./ducks/localSyncThunks";
 import { OpenFollowInvite_open } from "./navigation/openFollowInvite";
 import { OpenNotification_open } from "./navigation/openNotification";
 import { getCurrentScreenData } from "./navigation/navigationService";
@@ -463,6 +465,11 @@ export function AppRoot(props: { initialState: IState; env: IEnv }): React.JSX.E
       const followInviteToken = FollowInviteLink_token(url);
       if (followInviteToken != null) {
         OpenFollowInvite_open(followInviteToken);
+        return;
+      }
+      const laptopPairing = LocalSync_parsePairingLink(url);
+      if (laptopPairing != null) {
+        dispatch(Thunk_pairWithLaptop(laptopPairing));
         return;
       }
       let parsed: URL;

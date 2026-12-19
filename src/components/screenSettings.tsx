@@ -9,6 +9,7 @@ import {
   Thunk_exportHistoryToCSV,
   Thunk_exportProgramsToText,
 } from "../ducks/thunks";
+import { Thunk_sendToLaptop } from "../ducks/localSyncThunks";
 import { MenuItemEditable } from "./menuItemEditable";
 import { Rm1Formula_fromSettings, Rm1Formula_name } from "../models/rm1Formula";
 import { lb } from "lens-shmens";
@@ -490,6 +491,13 @@ function ScreenSettingsInner(props: IProps): JSX.Element {
           <Text className="text-base text-text-primary">Export data to JSON file</Text>
         </View>
       </MenuItemWrapper>
+      {Platform.OS === "android" && (
+        <MenuItemWrapper name="Send data to laptop" onClick={() => props.dispatch(Thunk_sendToLaptop())}>
+          <View className="py-3">
+            <Text className="text-base text-text-primary">Send data to laptop</Text>
+          </View>
+        </MenuItemWrapper>
+      )}
       <MenuItemWrapper name="Export history to CSV file" onClick={() => props.dispatch(Thunk_exportHistoryToCSV())}>
         <View className="py-3">
           <Text className="text-base text-text-primary">Export history to CSV file</Text>

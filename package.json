@@ -42,6 +42,8 @@
     "build:markdown": "node scripts/build-markdown.js",
     "build:programs": "TS_NODE_TRANSPILE_ONLY=1 ts-node scripts/build-programs.ts",
     "build:exercises": "TS_NODE_TRANSPILE_ONLY=1 ts-node scripts/build-exercises.ts",
+    "local:pair": "scripts/localmcp/run.sh pair",
+    "local:mcp": "scripts/localmcp/run.sh server",
     "build:licenses": "TS_NODE_TRANSPILE_ONLY=1 ts-node scripts/build-licenses.ts",
     "build:theme": "npm run build:semantic && node scripts/generate-theme-css.js",
     "build:semantic": "node generate-semantic-colors.js",

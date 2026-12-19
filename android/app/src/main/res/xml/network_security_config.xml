@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  "Send data to laptop" posts to http://<laptop LAN address>:8765. Android cannot scope cleartext to
+  private address ranges, and React Native forces usesCleartextTraffic=false on release builds, so
+  this config allows cleartext everywhere. Every liftosaur.com request already uses https.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
