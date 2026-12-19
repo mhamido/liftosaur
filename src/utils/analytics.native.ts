@@ -29,6 +29,9 @@ export interface IAnalyticsInitOptions {
 
 let initialized = false;
 
+// Local Android build: the AppsFlyer native module is not linked (see react-native.config.js).
+const isAttributionEnabled = Platform.OS !== "android";
+
 // On a deferred deep link (first install) AppsFlyer only delivers deep_link_value/deep_link_sub1, not
 // media_source/campaign. We put the bare page id in deep_link_value and the type in deep_link_sub1 (see
 // Platform_landingPageParams); reconstruct the path here so it matches the web-cookie landing format.
@@ -48,7 +51,7 @@ function landingPageFromDeepLink(data: Record<string, unknown>): string | undefi
 }
 
 export function Analytics_initialize(opts: IAnalyticsInitOptions): () => void {
-  if (initialized) {
+  if (initialized || !isAttributionEnabled) {
     return () => undefined;
   }
   initialized = true;
@@ -104,14 +107,23 @@ export function Analytics_initialize(opts: IAnalyticsInitOptions): () => void {
 }
 
 export function Analytics_setUserId(userId: string): void {
+  if (!isAttributionEnabled) {
+    return;
+  }
   appsFlyer.setCustomerUserId(userId, () => undefined);
 }
 
 export function Analytics_trackFinishWorkout(): void {
+  if (!isAttributionEnabled) {
+    return;
+  }
   appsFlyer.logEvent("af_add_to_cart", {}).catch(() => undefined);
 }
 
 export function Analytics_trackSignUp(): void {
+  if (!isAttributionEnabled) {
+    return;
+  }
   appsFlyer.logEvent("af_complete_registration", {}).catch(() => undefined);
 }
 
@@ -133,6 +145,9 @@ function markPurchaseTracked(transactionId: string): void {
 }
 
 export function Analytics_trackPurchase(event: IAnalyticsPurchaseEvent): void {
+  if (!isAttributionEnabled) {
+    return;
+  }
   // StoreKit re-delivers transactions across launches and replays old ones on restore, so
   // dedup by transaction id (persisted - re-deliveries span sessions) and drop transactions
   // that happened long ago (restores on a fresh install arrive with an empty dedup store).

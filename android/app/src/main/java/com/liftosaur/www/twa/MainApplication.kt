@@ -22,7 +22,6 @@ import com.liftosaur.www.twa.profiler.LiftosaurProfilerPackage
 import com.liftosaur.www.twa.push.LiftosaurPushPackage
 import com.liftosaur.www.twa.share.LiftosaurSharePackage
 import com.liftosaur.www.twa.timer.LiftosaurTimerPackage
-import com.rollbar.RollbarReactNative
 
 class MainApplication : Application(), ReactApplication {
 
@@ -51,7 +50,6 @@ class MainApplication : Application(), ReactApplication {
   override fun onCreate() {
     super.onCreate()
     LastTerminationHolder.set(EventReporterTombstone.consumeAndArm(this))
-    RollbarReactNative.init(this, "f29180c0746c4922996ff41dfc2527d2", "android-rn")
     loadReactNative(this)
   }
 

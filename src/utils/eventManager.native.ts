@@ -1,4 +1,4 @@
-import { AppState, AppStateStatus } from "react-native";
+import { AppState, AppStateStatus, Platform } from "react-native";
 import { createMMKV } from "react-native-mmkv";
 import NativeLiftosaurEventReporter from "../specs/NativeLiftosaurEventReporter";
 
@@ -100,6 +100,10 @@ function handleFailedEvents(events: IStoredEvent[]): void {
 async function postBatch(events: IStoredEvent[]): Promise<{ success: boolean; acknowledged?: string[] }> {
   if (events.length === 0) {
     return { success: true, acknowledged: [] };
+  }
+  // Local Android build: telemetry stays on the device. Acknowledging drops the batch from the queue.
+  if (Platform.OS === "android") {
+    return { success: true, acknowledged: events.map((e) => e.id) };
   }
   const host = typeof __API_HOST__ !== "undefined" ? __API_HOST__ : undefined;
   if (!host) {

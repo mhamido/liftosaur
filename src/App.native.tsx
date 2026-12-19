@@ -99,36 +99,40 @@ function rollbarClientAttribution(): Record<string, unknown> {
   return {};
 }
 
-const rollbarClient = new RollbarClient({
-  accessToken: "f29180c0746c4922996ff41dfc2527d2",
-  captureUncaught: true,
-  captureUnhandledRejections: true,
-  payload: {
-    environment: Platform.OS === "ios" ? "ios-rn" : "android-rn",
-    client: {
-      javascript: {
-        source_map_enabled: true,
-        code_version: RN_FULL_COMMIT_HASH,
-        guess_uncaught_frames: true,
-      },
-      ...rollbarClientAttribution(),
-    },
-  },
-  transform: rewriteRollbarFrames,
-});
+// Local Android build: no crash reports leave the device.
+const rollbarClient =
+  Platform.OS === "android"
+    ? undefined
+    : new RollbarClient({
+        accessToken: "f29180c0746c4922996ff41dfc2527d2",
+        captureUncaught: true,
+        captureUnhandledRejections: true,
+        payload: {
+          environment: Platform.OS === "ios" ? "ios-rn" : "android-rn",
+          client: {
+            javascript: {
+              source_map_enabled: true,
+              code_version: RN_FULL_COMMIT_HASH,
+              guess_uncaught_frames: true,
+            },
+            ...rollbarClientAttribution(),
+          },
+        },
+        transform: rewriteRollbarFrames,
+      });
 
 const rollbarShim = {
-  error: (obj: unknown, extra?: unknown) => rollbarClient.error(obj as never, extra as never),
-  warning: (obj: unknown, extra?: unknown) => rollbarClient.warning(obj as never, extra as never),
-  warn: (obj: unknown, extra?: unknown) => rollbarClient.warning(obj as never, extra as never),
-  info: (obj: unknown, extra?: unknown) => rollbarClient.info(obj as never, extra as never),
-  debug: (obj: unknown, extra?: unknown) => rollbarClient.debug(obj as never, extra as never),
-  critical: (obj: unknown, extra?: unknown) => rollbarClient.critical(obj as never, extra as never),
-  log: (obj: unknown, extra?: unknown) => rollbarClient.log(obj as never, extra as never),
+  error: (obj: unknown, extra?: unknown) => rollbarClient?.error(obj as never, extra as never),
+  warning: (obj: unknown, extra?: unknown) => rollbarClient?.warning(obj as never, extra as never),
+  warn: (obj: unknown, extra?: unknown) => rollbarClient?.warning(obj as never, extra as never),
+  info: (obj: unknown, extra?: unknown) => rollbarClient?.info(obj as never, extra as never),
+  debug: (obj: unknown, extra?: unknown) => rollbarClient?.debug(obj as never, extra as never),
+  critical: (obj: unknown, extra?: unknown) => rollbarClient?.critical(obj as never, extra as never),
+  log: (obj: unknown, extra?: unknown) => rollbarClient?.log(obj as never, extra as never),
   configure: (config: { payload?: { person?: { id?: string; email?: string; username?: string } } }) => {
     const person = config?.payload?.person;
     if (person?.id) {
-      rollbarClient.setPerson(person.id, person.username ?? null, person.email ?? null);
+      rollbarClient?.setPerson(person.id, person.username ?? null, person.email ?? null);
     }
   },
 };
