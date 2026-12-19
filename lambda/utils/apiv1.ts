@@ -1,4 +1,4 @@
-import { UserDao, ILimitedUserDao } from "../dao/userDao";
+import { UserDao, UserDao_for, ILimitedUserDao } from "../dao/userDao";
 import { IDI } from "./di";
 import { LiftohistorySerializer_serialize } from "../../src/liftohistory/liftohistorySerializer";
 import {
@@ -128,7 +128,7 @@ export async function ApiV1_getHistory(
   params: IGetHistoryParams,
   di: IDI
 ): Promise<IApiResult<{ records: { id: number; text: string }[]; hasMore: boolean; nextCursor?: number }>> {
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   const settings = user.storage.settings;
   const limit = Math.min(parseInt(params.limit || "50", 10) || 50, 200);
   const cursor = params.cursor ? parseInt(params.cursor, 10) : undefined;
@@ -163,7 +163,7 @@ export async function ApiV1_getHistoryRecord(
   if (!Number.isFinite(recordId)) {
     return err(400, "invalid_input", "Invalid history record id");
   }
-  const [record] = await new UserDao(di).getHistoryByUserId(userId, { ids: [recordId] });
+  const [record] = await UserDao_for(di).getHistoryByUserId(userId, { ids: [recordId] });
   if (record == null) {
     return err(404, "not_found", "History record not found");
   }
@@ -187,7 +187,7 @@ export async function ApiV1_createHistory(
   }
 
   const record = result.data.historyRecords[0];
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
 
   if (record.programName && record.programName !== "Adhoc") {
     const linkError = await linkRecordToProgram(record, userId, userDao, settings);
@@ -268,7 +268,7 @@ export async function ApiV1_updateHistory(
     return err(400, "invalid_input", "Expected exactly one history record");
   }
 
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   const existing = await userDao.getHistoryByUserId(userId, { ids: [recordId] });
   if (existing.length === 0) {
     return err(404, "not_found", "History record not found");
@@ -302,7 +302,7 @@ export async function ApiV1_deleteHistory(
   deviceId: string,
   di: IDI
 ): Promise<IApiResult<{ deleted: true }>> {
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   const existing = await userDao.getHistoryByUserId(userId, { ids: [recordId] });
   if (existing.length === 0) {
     return err(404, "not_found", "History record not found");
@@ -327,7 +327,7 @@ export async function ApiV1_listPrograms(
   user: ILimitedUserDao,
   di: IDI
 ): Promise<IApiResult<{ programs: { id: string; name: string; isCurrent: boolean }[] }>> {
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   const programs = await userDao.getProgramsByUserId(userId);
   const currentProgramId = user.storage.currentProgramId;
   return ok({
@@ -345,7 +345,7 @@ export async function ApiV1_getProgram(
   if (!resolvedId) {
     return err(404, "not_found", "No current program set");
   }
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   const program = await userDao.getProgram(userId, resolvedId);
   if (!program) {
     return err(404, "not_found", "Program not found");
@@ -391,7 +391,7 @@ export async function ApiV1_createProgram(
     planner: { vtype: "planner" as const, name, weeks },
   };
 
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   const programs = await userDao.getProgramsByUserId(userId);
   user.storage = { ...user.storage, programs };
   await userDao.applyStorageUpdate(
@@ -423,7 +423,7 @@ export async function ApiV1_updateProgram(
   if (!resolvedId) {
     return err(404, "not_found", "No current program set");
   }
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   const existing = await userDao.getProgram(userId, resolvedId);
   if (!existing) {
     return err(404, "not_found", "Program not found");
@@ -469,7 +469,7 @@ export async function ApiV1_deleteProgram(
   if (programId === user.storage.currentProgramId) {
     return err(400, "invalid_input", "Cannot delete the current program");
   }
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   const existing = await userDao.getProgram(userId, programId);
   if (!existing) {
     return err(404, "not_found", "Program not found");
@@ -712,7 +712,7 @@ export async function ApiV1_createCustomExercise(
       existing.smallImageUrl,
       existing.largeImageUrl
     );
-    const userDao = new UserDao(di);
+    const userDao = UserDao_for(di);
     await userDao.applyStorageUpdate(
       user,
       (old) => ({
@@ -728,7 +728,7 @@ export async function ApiV1_createCustomExercise(
   }
 
   const exercise = Exercise_createCustomExercise(trimmedName, targetMuscles, synergistMuscles, types);
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
 
   await userDao.applyStorageUpdate(
     user,
@@ -788,7 +788,7 @@ export async function ApiV1_updateCustomExercise(
     existing.largeImageUrl
   );
 
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   await userDao.applyStorageUpdate(
     user,
     (old) => ({
@@ -818,7 +818,7 @@ export async function ApiV1_deleteCustomExercise(
   }
 
   const updated = Exercise_deleteCustomExercise(exercises, exerciseId);
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   await userDao.applyStorageUpdate(
     user,
     (old) => ({

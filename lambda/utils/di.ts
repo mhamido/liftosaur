@@ -6,6 +6,7 @@ import { ISesUtil, SesUtil } from "./ses";
 import { ILambdaUtil, LambdaUtil } from "./lambda";
 import { CloudwatchUtil, ICloudwatchUtil } from "./cloudwatch";
 import { ISnsUtil, SnsUtil } from "./sns";
+import type { UserDao } from "../dao/userDao";
 
 export interface IDI {
   dynamo: IDynamoUtil;
@@ -17,6 +18,8 @@ export interface IDI {
   cloudwatch: ICloudwatchUtil;
   sns: ISnsUtil;
   fetch: Window["fetch"];
+  // Set by the local MCP server (scripts/localmcp), which keeps storage in a file instead of DynamoDB.
+  userDao?: UserDao;
 }
 
 export function buildDi(log: ILogUtil, fetch: Window["fetch"]): IDI {

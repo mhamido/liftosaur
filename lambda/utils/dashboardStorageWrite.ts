@@ -1,4 +1,4 @@
-import { UserDao, ILimitedUserDao } from "../dao/userDao";
+import { UserDao_for, ILimitedUserDao } from "../dao/userDao";
 import { IDI } from "./di";
 import { PushSync_notify } from "./pushSync";
 import { IPartialStorage, IStorage } from "../../src/types";
@@ -18,7 +18,7 @@ export async function DashboardStorageWrite_load(
   currentUser: ILimitedUserDao,
   deviceId: string
 ): Promise<IEither<{ user: ILimitedUserDao; storage: IStorage }, IDashboardStorageWriteError>> {
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   const migration = await userDao.migrateStoredStorage(currentUser, deviceId);
   if (!migration.success) {
     return { success: false, error: { status: 500, message: "Corrupted storage!" } };
@@ -60,7 +60,7 @@ export async function DashboardStorageWrite_apply(
   };
   const newVersions = Storage_updateVersions(oldStorage, newStorage, deviceId);
   const writes = DashboardWebSave_rowWrites(oldStorage.dashboards ?? [], decision.dashboards);
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   await Promise.all([
     ...writes.toPut.map((dashboard) => userDao.saveDashboard(user.id, dashboard)),
     ...writes.idsToDelete.map((id) => userDao.deleteDashboard(user.id, id)),

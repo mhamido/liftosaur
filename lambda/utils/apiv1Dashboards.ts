@@ -1,4 +1,4 @@
-import { UserDao, ILimitedUserDao } from "../dao/userDao";
+import { UserDao_for, ILimitedUserDao } from "../dao/userDao";
 import { IDI } from "./di";
 import { IApiResult, err, ok } from "./apiv1Common";
 import {
@@ -131,7 +131,7 @@ export async function ApiV1_previewDashboard(
     return writeError(loaded.error);
   }
   const { settings } = loaded.data.storage;
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   const [history, stats] = await Promise.all([
     userDao.getHistoryByUserId(loaded.data.user.id),
     userDao.getStatsByUserId(loaded.data.user.id),

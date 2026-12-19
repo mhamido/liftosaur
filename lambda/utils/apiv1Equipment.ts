@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { UserDao, ILimitedUserDao } from "../dao/userDao";
+import { UserDao_for, ILimitedUserDao } from "../dao/userDao";
 import { IDI } from "./di";
 import {
   IGym,
@@ -324,7 +324,7 @@ export async function ApiV1_createGym(
     equipment: ObjectUtils_clone(sourceGym.equipment),
   };
 
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   await userDao.applyStorageUpdate(
     user,
     (old) => ({
@@ -357,7 +357,7 @@ export async function ApiV1_updateGym(
   const { name, setCurrent } = parsed.output;
   const newName = name ?? gym.name;
 
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   await userDao.applyStorageUpdate(
     user,
     (old) => ({
@@ -390,7 +390,7 @@ export async function ApiV1_deleteGym(
     return err(400, "invalid_input", "Cannot delete the last gym");
   }
 
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   await userDao.applyStorageUpdate(
     user,
     (old) => {
@@ -457,7 +457,7 @@ async function writeEquipment(
   deviceId: string,
   di: IDI
 ): Promise<void> {
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   await userDao.applyStorageUpdate(
     user,
     (old) => ({

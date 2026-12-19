@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { UserDao, ILimitedUserDao } from "../dao/userDao";
+import { UserDao_for, ILimitedUserDao } from "../dao/userDao";
 import { IDI } from "./di";
 import { IExerciseDataValue, ISettings, VExerciseDataValue, VMuscle } from "../../src/types";
 import { Weight_print } from "../../src/models/weight";
@@ -377,7 +377,7 @@ async function writeExerciseData(
   deviceId: string,
   di: IDI
 ): Promise<void> {
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   await userDao.applyStorageUpdate(
     user,
     (old) => ({

@@ -1,4 +1,4 @@
-import { UserDao, ILimitedUserDao } from "../dao/userDao";
+import { UserDao, UserDao_for, ILimitedUserDao } from "../dao/userDao";
 import { IDI } from "./di";
 import {
   ILength,
@@ -196,7 +196,7 @@ function valuesForKey(stats: IStats, key: string, category: IMeasurementCategory
   }
 }
 
-export function formatValue(key: string, stat: IAnyStatValue): IMeasurementValueResponse {
+function formatValue(key: string, stat: IAnyStatValue): IMeasurementValueResponse {
   return {
     timestamp: stat.timestamp,
     date: new Date(stat.timestamp).toISOString(),
@@ -210,15 +210,15 @@ export function formatValue(key: string, stat: IAnyStatValue): IMeasurementValue
   };
 }
 
-export function sortedValues(stats: IStats, key: string, category: IMeasurementCategory): IAnyStatValue[] {
+function sortedValues(stats: IStats, key: string, category: IMeasurementCategory): IAnyStatValue[] {
   return [...valuesForKey(stats, key, category)].sort((a, b) => b.timestamp - a.timestamp);
 }
 
-export function categoryForKey(key: string): IMeasurementCategory | undefined {
+function categoryForKey(key: string): IMeasurementCategory | undefined {
   return MEASUREMENT_CATEGORY_BY_KEY[key];
 }
 
-export function unknownKeyError<T>(key: string): IApiResult<T> {
+function unknownKeyError<T>(key: string): IApiResult<T> {
   return err(400, "invalid_input", `Unknown measurement '${key}'. Valid measurements: ${MEASUREMENT_KEYS.join(", ")}.`);
 }
 
@@ -241,7 +241,7 @@ export async function ApiV1_listMeasurements(
   user: ILimitedUserDao,
   di: IDI
 ): Promise<IApiResult<{ measurements: IMeasurementSummaryResponse[] }>> {
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   const stats = await userDao.getStatsByUserId(userId);
   const measurements = MEASUREMENT_KEYS.map((key) => {
     const category = MEASUREMENT_CATEGORY_BY_KEY[key];
@@ -268,7 +268,7 @@ export async function ApiV1_getMeasurement(
   if (!category) {
     return unknownKeyError(key);
   }
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   // Clamp limit to a sane 1..200 (a 0/negative limit would become Limit: 0 and Dynamo rejects that).
   const rawLimit = parseInt(params.limit ?? "", 10);
   const limit = isNaN(rawLimit) ? 50 : MathUtils_clamp(rawLimit, 1, 200);
@@ -315,7 +315,7 @@ async function writeStatChange(
   buildNewStats: (stats: IStats) => IStats,
   sideEffects: (userDao: UserDao) => Promise<unknown>[]
 ): Promise<void> {
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   const stats = await userDao.getStatsByUserId(userId);
   user.storage = { ...user.storage, stats };
   const newStats = buildNewStats(stats);
@@ -367,7 +367,7 @@ export async function ApiV1_addMeasurement(
     timestamp = parsedTs;
   }
 
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   const existingStats = await userDao.getStatsByUserId(userId);
   const existing = valuesForKey(existingStats, key, category).find((s) => s.timestamp === timestamp);
   if (existing) {
@@ -417,7 +417,7 @@ export async function ApiV1_updateMeasurement(
     return built;
   }
 
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   const stats = await userDao.getStatsByUserId(userId);
   const current = valuesForKey(stats, key, category).find((s) => s.timestamp === timestamp);
   if (!current) {
@@ -459,7 +459,7 @@ export async function ApiV1_deleteMeasurement(
   if (timestamp == null) {
     return invalidTimestampError();
   }
-  const userDao = new UserDao(di);
+  const userDao = UserDao_for(di);
   const stats = await userDao.getStatsByUserId(userId);
   const current = valuesForKey(stats, key, category).find((s) => s.timestamp === timestamp);
   if (!current) {

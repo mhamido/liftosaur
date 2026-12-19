@@ -1,10 +1,12 @@
-import { LocalStore_config, LocalStore_load } from "./localStore";
-import { LocalReadTools_execute } from "./localReadTools";
+import { LocalStore_commitChange, LocalStore_config, LocalStore_deviceId, LocalStore_load } from "./localStore";
+import { LocalTools_create } from "./localTools";
 import { McpStdio_run } from "./mcpStdio";
 import { Receiver_start } from "./receiver";
 
 // stdout carries the MCP protocol, so every log line goes to stderr.
-const log = (message: string): void => console.error(`[liftosaur-local] ${message}`);
+const log = (...args: unknown[]): void => console.error("[liftosaur-local]", ...args);
 
 Receiver_start(LocalStore_config(), { log }).catch((e) => log(`Receiver failed: ${String(e)}`));
-McpStdio_run((name, args) => LocalReadTools_execute(name, args, LocalStore_load));
+McpStdio_run(
+  LocalTools_create({ load: LocalStore_load, commit: LocalStore_commitChange, deviceId: LocalStore_deviceId, log })
+);

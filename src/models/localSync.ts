@@ -8,6 +8,12 @@ export interface ILocalSyncOutcome {
   message: string;
 }
 
+export interface ILocalSyncOffer {
+  throughSeq: number;
+  descriptions: string[];
+  storage: Record<string, unknown>;
+}
+
 const PAIRING_PREFIX = "com.liftosaur.www://local-sync?";
 const LAPTOP_URL = /^http:\/\/[A-Za-z0-9.\-]+:\d{1,5}$/;
 const TOKEN = /^[0-9a-f]{32}$/;
@@ -41,6 +47,41 @@ export function LocalSync_parsePairingLink(link: string): ILocalSyncPairing | un
 
 export function LocalSync_uploadUrl(pairing: ILocalSyncPairing): string {
   return `${pairing.url}/upload`;
+}
+
+export function LocalSync_appliedUrl(pairing: ILocalSyncPairing, throughSeq: number): string {
+  return `${pairing.url}/applied?through=${throughSeq}`;
+}
+
+export function LocalSync_rejectedUrl(pairing: ILocalSyncPairing): string {
+  return `${pairing.url}/rejected`;
+}
+
+export function LocalSync_parseOffer(body: unknown): ILocalSyncOffer | undefined {
+  const changes = body != null && typeof body === "object" ? (body as Record<string, unknown>).changes : undefined;
+  if (changes == null || typeof changes !== "object") {
+    return undefined;
+  }
+  const { throughSeq, descriptions, storage } = changes as Record<string, unknown>;
+  if (
+    typeof throughSeq !== "number" ||
+    !Number.isInteger(throughSeq) ||
+    !Array.isArray(descriptions) ||
+    storage == null ||
+    typeof storage !== "object"
+  ) {
+    return undefined;
+  }
+  return {
+    throughSeq,
+    descriptions: descriptions.filter((d): d is string => typeof d === "string"),
+    storage: storage as Record<string, unknown>,
+  };
+}
+
+export function LocalSync_offerMessage(laptopSteps: string[], effects: string[]): string {
+  const steps = laptopSteps.length === 1 ? "1 change" : `${laptopSteps.length} changes`;
+  return `The laptop made ${steps}. Applying them will:\n\n${effects.map((e) => `• ${e}`).join("\n")}`;
 }
 
 export function LocalSync_notPairedMessage(): string {

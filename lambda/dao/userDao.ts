@@ -187,6 +187,10 @@ export function UserDao_emailCandidates(rows: ILimitedUserDao[], email: string):
     .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || a.id.localeCompare(b.id));
 }
 
+export function UserDao_for(di: IDI): UserDao {
+  return di.userDao ?? new UserDao(di);
+}
+
 export class UserDao {
   constructor(private readonly di: IDI) {}
 

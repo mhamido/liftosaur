@@ -1,6 +1,5 @@
 import * as readline from "readline";
-import { mcpTools, IMcpToolDef } from "../../lambda/mcp/tools";
-import { ILocalToolResult, LocalReadTools_names, LocalReadTools_statusTool } from "./localReadTools";
+import { ILocalToolResult, LocalTools_defs } from "./localTools";
 
 const SERVER_NAME = "liftosaur-local";
 const SERVER_VERSION = "1.0.0";
@@ -11,7 +10,7 @@ const INVALID_PARAMS = -32602;
 const INTERNAL_ERROR = -32603;
 
 const SERVER_INSTRUCTIONS =
-  "Read-only Liftosaur data from a snapshot the Android app sent to this laptop. Nothing here can change the phone's data. Call get_local_data_status to see when the snapshot was taken.";
+  'Liftosaur data from a copy the Android app synced to this laptop. Write tools change the laptop copy only. The phone picks the changes up at its next "Sync with laptop", and the user applies or discards them there. Call get_local_data_status to see when the phone last synced and which changes still wait for it.';
 
 interface IJsonRpcRequest {
   jsonrpc: "2.0";
@@ -22,9 +21,7 @@ interface IJsonRpcRequest {
 
 export type IToolExecutor = (name: string, args: Record<string, unknown>) => Promise<ILocalToolResult>;
 
-const localNames = new Set(LocalReadTools_names);
-const toolDefs: IMcpToolDef[] = [LocalReadTools_statusTool, ...mcpTools.filter((t) => localNames.has(t.name))];
-const exposedNames = new Set(toolDefs.map((t) => t.name));
+const exposedNames = new Set(LocalTools_defs.map((t) => t.name));
 
 function result(id: IJsonRpcRequest["id"], body: unknown): object {
   return { jsonrpc: "2.0", id, result: body };
@@ -71,7 +68,7 @@ export async function McpStdio_respond(req: IJsonRpcRequest, execute: IToolExecu
     case "ping":
       return result(req.id, {});
     case "tools/list":
-      return result(req.id, { tools: toolDefs });
+      return result(req.id, { tools: LocalTools_defs });
     case "tools/call": {
       const name = req.params?.name;
       if (typeof name !== "string" || !exposedNames.has(name)) {

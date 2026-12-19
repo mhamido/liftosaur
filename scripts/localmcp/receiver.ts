@@ -1,13 +1,13 @@
 import * as crypto from "crypto";
 import * as http from "http";
 import * as os from "os";
-import { ILocalConfig, ILocalSnapshot, LocalStore_save } from "./localStore";
+import { ILocalConfig, LocalStore_markApplied, LocalStore_receiveUpload, LocalStore_rejectPending } from "./localStore";
 
 const MAX_UPLOAD_BYTES = 200 * 1024 * 1024;
 export const Receiver_pairingScheme = "com.liftosaur.www://local-sync";
 
 export interface IReceiverEvents {
-  onUpload?: (snapshot: ILocalSnapshot) => void;
+  onUpload?: () => void;
   log: (message: string) => void;
 }
 
@@ -48,7 +48,7 @@ a.button{display:block;text-align:center;background:#8356f6;color:#fff;padding:1
 <h1>Pair with ${escapeHtml(os.hostname())}</h1>
 <p>Tap the button to open Liftosaur. The app saves this laptop's address, then asks to send your data.</p>
 <p><a class="button" href="${link}">Open in Liftosaur</a></p>
-<p>Later, send fresh data from the app: Settings, then "Send data to laptop".</p>
+<p>Later, sync from the app: Settings, then "Sync with laptop".</p>
 </body></html>`;
 }
 
@@ -70,27 +70,81 @@ function readBody(req: http.IncomingMessage): Promise<string> {
   });
 }
 
+async function readJsonBody(req: http.IncomingMessage, res: http.ServerResponse): Promise<unknown | undefined> {
+  try {
+    return JSON.parse(await readBody(req));
+  } catch (e) {
+    sendJson(res, 400, { error: e instanceof Error ? e.message : "Invalid JSON" });
+    return undefined;
+  }
+}
+
+function sendInvalid(res: http.ServerResponse, events: IReceiverEvents, errors: string[]): void {
+  events.log(`Rejected data: ${errors.join("; ")}`);
+  sendJson(res, 422, { error: "Not valid Liftosaur data", details: errors.slice(0, 5) });
+}
+
 async function handleUpload(
   req: http.IncomingMessage,
   res: http.ServerResponse,
   events: IReceiverEvents
 ): Promise<void> {
-  let body: unknown;
-  try {
-    body = JSON.parse(await readBody(req));
-  } catch (e) {
-    sendJson(res, 400, { error: e instanceof Error ? e.message : "Invalid JSON" });
+  const body = await readJsonBody(req, res);
+  if (body === undefined) {
     return;
   }
-  const saved = LocalStore_save(body);
-  if (!saved.success) {
-    events.log(`Rejected upload: ${saved.error.join("; ")}`);
-    sendJson(res, 422, { error: "Not valid Liftosaur data", details: saved.error.slice(0, 5) });
+  const received = LocalStore_receiveUpload(body);
+  if (!received.success) {
+    sendInvalid(res, events, received.error);
     return;
   }
-  events.log(`Received ${saved.data.storage.history.length} workouts`);
-  events.onUpload?.(saved.data);
-  sendJson(res, 200, { ok: true, historyRecords: saved.data.storage.history.length, laptop: os.hostname() });
+  const { storage, offer } = received.data;
+  events.log(
+    `Received ${storage.history.length} workouts${offer != null ? `, offering ${offer.descriptions.length} laptop changes` : ""}`
+  );
+  events.onUpload?.();
+  sendJson(res, 200, { ok: true, historyRecords: storage.history.length, laptop: os.hostname(), changes: offer });
+}
+
+async function handleApplied(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  url: URL,
+  events: IReceiverEvents
+): Promise<void> {
+  const through = Number(url.searchParams.get("through"));
+  if (!Number.isInteger(through) || through < 1) {
+    sendJson(res, 400, { error: "through must be a change number" });
+    return;
+  }
+  const body = await readJsonBody(req, res);
+  if (body === undefined) {
+    return;
+  }
+  const applied = LocalStore_markApplied(through, body);
+  if (!applied.success) {
+    sendInvalid(res, events, applied.error);
+    return;
+  }
+  events.log(`Phone applied laptop changes through #${through}`);
+  sendJson(res, 200, { ok: true, remaining: applied.data.remaining });
+}
+
+function withToken(
+  config: ILocalConfig,
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  events: IReceiverEvents,
+  handle: () => Promise<void>
+): void {
+  if (!tokenMatches(config.token, bearerToken(req))) {
+    sendJson(res, 401, { error: "Wrong pairing token. Pair again." });
+    return;
+  }
+  handle().catch((e) => {
+    events.log(`${req.url} failed: ${e instanceof Error ? e.message : String(e)}`);
+    sendJson(res, 500, { error: "Laptop failed to handle the request" });
+  });
 }
 
 export function Receiver_start(config: ILocalConfig, events: IReceiverEvents): Promise<http.Server | undefined> {
@@ -107,13 +161,18 @@ export function Receiver_start(config: ILocalConfig, events: IReceiverEvents): P
       return;
     }
     if (req.method === "POST" && url.pathname === "/upload") {
-      if (!tokenMatches(config.token, bearerToken(req))) {
-        sendJson(res, 401, { error: "Wrong pairing token. Pair again." });
-        return;
-      }
-      handleUpload(req, res, events).catch((e) => {
-        events.log(`Upload failed: ${e instanceof Error ? e.message : String(e)}`);
-        sendJson(res, 500, { error: "Upload failed" });
+      withToken(config, req, res, events, () => handleUpload(req, res, events));
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/applied") {
+      withToken(config, req, res, events, () => handleApplied(req, res, url, events));
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/rejected") {
+      withToken(config, req, res, events, async () => {
+        const { discarded } = LocalStore_rejectPending();
+        events.log(`Phone discarded ${discarded} laptop changes`);
+        sendJson(res, 200, { ok: true, discarded });
       });
       return;
     }

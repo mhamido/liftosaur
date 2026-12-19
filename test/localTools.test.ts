@@ -1,22 +1,40 @@
 import "mocha";
 import { expect } from "chai";
-import { LocalReadTools_execute, ILocalToolResult } from "../scripts/localmcp/localReadTools";
-import { ILocalSnapshot } from "../scripts/localmcp/localStore";
-import { Storage_getDefault } from "../src/models/storage";
+import { LocalTools_create, ILocalToolResult } from "../scripts/localmcp/localTools";
+import { ILocalPendingChange } from "../scripts/localmcp/localStore";
+import { Storage_getDefault, Storage_mergeStorage } from "../src/models/storage";
 import { IStorage } from "../src/types";
-import { IEither } from "../src/utils/types";
 import { fxDay, fxEntry, fxRecord, fxSet, fxStats } from "./liftographFixtures";
 
 function storageWith(overrides: Partial<IStorage>): IStorage {
   return { ...Storage_getDefault(), ...overrides };
 }
 
+interface IMemoryStore {
+  storage?: IStorage;
+  pending: ILocalPendingChange[];
+}
+
+function toolsOver(memory: IMemoryStore): (name: string, args: Record<string, unknown>) => Promise<ILocalToolResult> {
+  return LocalTools_create({
+    load: () =>
+      memory.storage != null
+        ? {
+            success: true,
+            data: { storage: memory.storage, receivedAt: 0, path: "/tmp/storage.json", pending: memory.pending },
+          }
+        : { success: false, error: "No data yet" },
+    commit: (storage, description) => {
+      memory.storage = storage;
+      memory.pending.push({ seq: memory.pending.length + 1, description, at: 0 });
+    },
+    deviceId: "laptop",
+    log: () => undefined,
+  });
+}
+
 function run(name: string, args: Record<string, unknown>, storage?: IStorage): Promise<ILocalToolResult> {
-  const load = (): IEither<ILocalSnapshot, string> =>
-    storage != null
-      ? { success: true, data: { storage, receivedAt: 0, path: "/tmp/storage.json" } }
-      : { success: false, error: "No data yet" };
-  return LocalReadTools_execute(name, args, load);
+  return toolsOver({ storage, pending: [] })(name, args);
 }
 
 function data<T>(outcome: ILocalToolResult): T {
@@ -26,7 +44,7 @@ function data<T>(outcome: ILocalToolResult): T {
   return outcome.data as T;
 }
 
-describe("LocalReadTools", () => {
+describe("LocalTools reads", () => {
   const squat = (): ReturnType<typeof fxEntry> => fxEntry("squat", [fxSet(225, 5)]);
   const jan1 = fxRecord(fxDay(2026, 1, 1), [squat()]);
   const jan8 = fxRecord(fxDay(2026, 1, 8), [squat()]);
@@ -115,8 +133,56 @@ describe("LocalReadTools", () => {
     expect(!result.success && result.error.code).to.equal("no_local_data");
   });
 
-  it("refuses write tools", async () => {
-    const result = await run("delete_program", { id: "x" }, storage);
-    expect(!result.success && result.error.code).to.equal("unknown_tool");
+  it("refuses deletes and friends", async () => {
+    for (const name of ["delete_program", "delete_history_record", "list_friends"]) {
+      const result = await run(name, { id: "x" }, storage);
+      expect(!result.success && result.error.code).to.equal("unknown_tool");
+    }
+  });
+});
+
+describe("LocalTools writes", () => {
+  const squat = (): ReturnType<typeof fxEntry> => fxEntry("squat", [fxSet(225, 5)]);
+  const programText = "# Week 1\n## Day 1\nSquat / 3x5 / 100lb";
+
+  it("creates a program in the laptop copy and records one pending change", async () => {
+    const memory: IMemoryStore = { storage: storageWith({}), pending: [] };
+    const created = data<{ id: string }>(
+      await toolsOver(memory)("create_program", { name: "Local", text: programText })
+    );
+    expect(memory.storage!.programs.map((p) => p.id)).to.deep.equal([created.id]);
+    expect(memory.pending.map((c) => c.description)).to.deep.equal(["create_program (name=Local)"]);
+    expect(JSON.stringify(memory.storage!._versions)).to.contain("laptop");
+  });
+
+  it("adds a measurement through the stats rows", async () => {
+    const memory: IMemoryStore = { storage: storageWith({}), pending: [] };
+    data(await toolsOver(memory)("add_measurement", { key: "weight", value: "180lb" }));
+    expect(memory.storage!.stats.weight.weight?.map((s) => s.value.value)).to.deep.equal([180]);
+    expect(memory.pending).to.have.length(1);
+  });
+
+  it("commits nothing for reads and failed writes", async () => {
+    const memory: IMemoryStore = { storage: storageWith({}), pending: [] };
+    const tools = toolsOver(memory);
+    data(await tools("list_programs", {}));
+    const bad = await tools("create_program", { name: "Broken", text: "# Week 1\n## Day 1\nSquat / 3x" });
+    expect(bad.success).to.equal(false);
+    expect(memory.pending).to.deep.equal([]);
+  });
+
+  it("keeps a workout the phone logged while a laptop program waited", async () => {
+    const phoneStart = storageWith({ history: [fxRecord(fxDay(2026, 1, 1), [squat()])] });
+    const memory: IMemoryStore = { storage: structuredClone(phoneStart), pending: [] };
+    const created = data<{ id: string }>(
+      await toolsOver(memory)("create_program", { name: "Local", text: programText })
+    );
+    const loggedOnPhone = fxRecord(fxDay(2026, 1, 3), [squat()]);
+    const phoneNow: IStorage = { ...phoneStart, history: [loggedOnPhone, ...phoneStart.history] };
+
+    const merged = Storage_mergeStorage(phoneNow, memory.storage!, "phone");
+
+    expect(merged.programs.map((p) => p.id)).to.include(created.id);
+    expect(merged.history.map((r) => r.id).sort()).to.deep.equal([loggedOnPhone.id, phoneStart.history[0].id].sort());
   });
 });

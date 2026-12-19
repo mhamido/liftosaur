@@ -11,7 +11,7 @@ async function main(): Promise<void> {
   }
   const server = await Receiver_start(config, {
     log: (message) => console.log(message),
-    onUpload: (snapshot) => console.log(`Saved to ${snapshot.path}. Your MCP client can read it now.`),
+    onUpload: () => console.log(`Saved to ${LocalStore_dir}. Your MCP client can use it now.`),
   });
   const pairUrl = `http://${addresses[0]}:${config.port}/pair?token=${config.token}`;
   console.log(await QRCode.toString(pairUrl, { type: "terminal", small: true }));
